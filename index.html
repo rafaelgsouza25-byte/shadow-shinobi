@@ -1580,6 +1580,9 @@ function stageTools(s){
     back:(c0,r0,c1,r1)=>{for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++)if(ok(c,r))s.B[idx(c,r)]=5+hash2(c,r)%3;},
     lantern:(c,surf,up,item)=>s.lanterns.push({cx:c*TS+8,cy:surf*TS-up,surf:surf*TS,item,broken:false,ph:c*0.7}),
     orb:(c,r,item)=>s.lanterns.push({cx:c*TS+8,cy:r*TS+8,surf:null,item,broken:false,ph:c*0.7}),
+    // peças de passar reto ou subir (o ninja passa na frente, pula através e fica em pé em cima; ↓+pular desce)
+    ledge:(c0,c1,r,t=37)=>{s.edDeco=s.edDeco||[];for(let c=c0;c<=c1;c++)if(ok(c,r))s.edDeco.push({c,r,t,z:'o',raw:t});},
+    stack:(c0,c1,r0,r1,t=27)=>{s.edDeco=s.edDeco||[];for(let c=c0;c<=c1;c++)for(let r=r0;r<=r1;r++)if(ok(c,r))s.edDeco.push({c,r,t,z:'o',raw:t});},
     spawn:(type,c,r)=>s.spawns.push({type,x:c*TS+3,row:r,ref:null,was:false}),
     moss:()=>{const N=s.cols*s.rows,isRock=t=>t===12||t===13||t===19||t===20,skyAir=(c,r)=>ok(c,r)&&s.T[idx(c,r)]===0&&s.B[idx(c,r)]<5,
         caveAir=(c,r)=>ok(c,r)&&s.T[idx(c,r)]===0&&s.B[idx(c,r)]>=5,air=(c,r)=>ok(c,r)&&s.T[idx(c,r)]===0;
@@ -1632,6 +1635,10 @@ function buildStage21(){
   for(const [c0,len,kind] of starts){const t=top[kind];
     for(let x=c0;x<c0+len;x++)for(let r=t;r<=11;r++)k.set(x,r,8);
     s.cars.push({x:c0*TS,y:t*TS+CAR_SEQ[kind].dy,w:len*TS,kind,c:null});}
+  // carga nos vagões baixos (caixotes): passa reto na frente ou sobe neles; servem de degrau para o vagão alto seguinte
+  starts.forEach(([c0,len,kind],i)=>{const t=top[kind],nx=starts[i+1];if(t<8)return;
+    if(nx&&top[nx[2]]<t-1){const h=Math.min(2,t-top[nx[2]]-1);k.stack(c0+len-2,c0+len-1,t-h,t-1);}
+    if(len>=10&&i%2===0)k.stack(c0+3,c0+3,t-1,t-1);});
   // inimigos e itens por vagão
   starts.forEach(([c0,len,kind],i)=>{const r=top[kind],m=c0+(len>>1);
     if(i===0){k.lantern(c0+7,9,24,'np10');return;}
@@ -1655,13 +1662,13 @@ function buildStage22(){
   k.fill(35,0,110,25,12);
   k.carve(35,9,52,12);                 // túnel de entrada (chão na linha 13)
   k.carve(50,9,52,20);                 // poço 1 (descer)
-  k.set(50,15,12);k.set(52,18,12);     // apoios no poço
+  k.ledge(50,51,15);k.ledge(51,52,18);  // beirais no poço: passa por baixo ou sobe
   k.carve(50,16,91,20);                // caverna funda (chão na linha 21)
   k.fill(58,16,59,17,12);k.fill(70,16,70,18,12);k.fill(82,16,83,17,12);   // estalactites
   k.carve(66,21,68,25);                // buraco no chão da caverna
-  k.fill(74,18,77,18,12);              // plataforma
+  k.ledge(73,77,18);k.ledge(61,64,18);k.ledge(85,88,18);   // beirais de pedra com grama na caverna
   k.carve(92,6,94,20);                 // poço 2 (subir)
-  k.set(94,17,12);k.set(92,13,12);
+  k.ledge(93,94,18);k.ledge(92,93,15);k.ledge(93,94,12);
   k.carve(92,6,110,9);                 // túnel de saída (chão na linha 10)
   k.spawn('cbat',40,13);k.spawn('golem',44,13);k.spawn('spiderh',48,13);k.lantern(42,13,22,'hp');k.orb(51,11,'np20');
   k.spawn('cbat',60,17);k.spawn('spider',63,21);k.orb(75,16,'clone');k.spawn('spiderh',72,21);k.spawn('golem',80,21);k.spawn('spider',88,21);k.spawn('cbat',86,18);
@@ -1675,7 +1682,7 @@ function buildStage22(){
   for(const [c0,c1,top] of [[151,155,12],[158,161,10]])k.fill(c0,top,c1,25,12);
   k.spawn('hawk',160,4);k.lantern(160,10,26,'np20');
   // M3: boca de caverna que vira o túnel de cristais roxos e desce pelo poço até a mina
-  k.fill(164,0,195,25,12);k.carve(164,7,186,10);k.carve(183,11,186,24);k.set(185,15,12);k.set(184,19,12);
+  k.fill(164,0,195,25,12);k.carve(164,7,186,10);k.carve(183,11,186,24);k.ledge(185,186,15);k.ledge(183,184,19);
   k.spawn('cbat',172,9);k.spawn('golem',176,11);k.spawn('spider',180,11);k.orb(170,9,'hp');
   k.moss();
   // cristais roxos: cada vez mais densos rumo à mina
@@ -2506,9 +2513,9 @@ const FOREST_SRC=["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAXIAAADQCAIAAAC
 const FOREST_IMG=FOREST_SRC.map(src=>{const i=new Image();i.src=src;return i;});
 // geometria de cada cena (pixels da cena): blocos sólidos [x0,y0,x1,y1] e plataformas flutuantes [x0,x1,y]
 const FOREST_DEF=[
-  {w:370,dy:-5,solid:[[0,165,370,214]],plats:[]},
+  {w:370,dy:-5,solid:[[0,165,370,214]],plats:[[2,58,118],[112,150,116],[128,250,90]]},
   {w:359,dy:-1,solid:[[0,113,112,214],[283,113,359,214]],plats:[]},
-  {w:358,dy:0,solid:[[5,128,35,214],[77,113,128,214],[188,96,238,214],[278,145,318,214]],plats:[]},
+  {w:358,dy:0,solid:[[5,128,35,214],[77,113,128,214],[188,96,238,214],[278,145,318,214]],plats:[[0,46,86],[124,166,80],[262,336,100]]},
   {w:375,dy:0,solid:[[72,97,375,113]],plats:[[55,183,42],[235,293,25],[300,373,44]]}];
 const FOREST_SEQ=[[0,0],[1,0],[2,0],[3,0],[0,1],[2,0],[1,1],[0,0]]; // [cena, espelhada]
 // peças de pedra (tiles) tiradas da arte: 35 topo com musgo, 36 tijolo, 37 pedra flutuante
@@ -2600,6 +2607,8 @@ function buildStage31(){
   k.spawn('monkey',at(6,40),7);k.spawn('scrow',at(6,180),3);k.spawn('monkey',at(6,300),7);
   k.spawn('monkey',at(7,160),10);k.spawn('scrow',at(7,260),3);
   k.spawn('snake',at(0,170),10);k.spawn('samurai',at(1,90),7);k.spawn('snake',at(3,200),6);k.spawn('snake',at(4,60),10);k.spawn('samurai',at(4,300),10);k.spawn('samurai',at(6,330),7);k.spawn('snake',at(7,220),10);
+  // prêmios em cima das copas: quem sobe nos galhos pega
+  k.orb(at(0,190),3,'np20');k.orb(at(2,145),3,'np10');k.orb(at(5,300),4,'hp');k.orb(at(7,190),3,'bonus1000');
   k.orb(at(0,120),8,'shuriken');k.orb(at(1,200),4,'np10');k.orb(at(2,212),3,'hp');k.orb(at(3,120),1,'fire');
   k.orb(at(4,180),8,'np20');k.orb(at(5,100),5,'windmill');k.orb(at(6,180),4,'hp');k.orb(at(7,120),8,'life');
   s.cps=[[2,10],[at(3,100),6],[at(4,30),10],[at(6,30),7]];s.cpMode='x';
