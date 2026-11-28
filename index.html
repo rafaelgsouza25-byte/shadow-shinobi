@@ -56,9 +56,9 @@ body.dev #wrap{justify-content:flex-start;padding-top:50px}
 <div id="devbtn" title="Modo desenvolvedor (F2)">DEV</div>
 <div id="devpanel">
   <div id="devmsg">Toque na tela para colocar · arraste para mover a câmera</div>
-  <div id="devtabs"><button data-t="e">Inimigos</button><button data-t="s">Pedras</button><button data-t="b">Caixa</button><button data-t="x">Apagar</button><button data-t="n">Ninja aqui</button></div>
+  <div id="devtabs"><button data-t="e">Inimigos</button><button data-t="s">Pedras</button><button data-t="b">Caixa</button><button data-t="c">Cenário</button><button data-t="x">Apagar</button><button data-t="n">Ninja aqui</button></div>
   <div id="devgrid"></div>
-  <div id="devopts"><select id="dstage"><option value="1-1">Fase 1-1</option><option value="1-2">Chefe 1-2</option><option value="2-1">Fase 2-1</option><option value="2-2">Fase 2-2</option><option value="2-3">Chefe 2-3</option></select><button id="dinv">Invencível</button><button id="dtime">Tempo ∞</button><button id="dpow">Poderes</button><button id="dundo">Desfazer</button><button id="dclear">Fase original</button><button id="dexp">Exportar</button><button id="dimp">Importar</button><button id="dplay" class="go">▶ JOGAR</button></div>
+  <div id="devopts"><select id="dstage"><option value="1-1">Fase 1-1</option><option value="1-2">Chefe 1-2</option><option value="2-1">Fase 2-1</option><option value="2-2">Fase 2-2</option><option value="2-3">Chefe 2-3</option><option value="3-1">Fase 3-1</option></select><button id="dinv">Invencível</button><button id="dtime">Tempo ∞</button><button id="dpow">Poderes</button><button id="dundo">Desfazer</button><button id="dclear">Fase original</button><button id="dexp">Exportar</button><button id="dimp">Importar</button><button id="dplay" class="go">▶ JOGAR</button></div>
   <div id="dbox"><textarea spellcheck="false"></textarea><button id="dok">OK</button></div>
 </div>
 <script>
@@ -387,7 +387,7 @@ function makeRock(v,moss){const [c,x]=mk(16,16);let sd=v*977+13;const rr=()=>{sd
   return c;}
 TILEIMG[12]=makeRock(1);TILEIMG[19]=makeRock(2);TILEIMG[20]=makeRock(3);TILEIMG[13]=makeRock(1,true);
 const BACKIMG=[];[[1,6],[2,3],[3,4],[4,7]].forEach(([b,t])=>{const [c,x]=mk(16,16);x.drawImage(TILEIMG[t],0,0);x.fillStyle='rgba(4,6,24,0.62)';x.fillRect(0,0,16,16);BACKIMG[b]=c;});
-const SOLID=t=>t>0;
+const SOLID=t=>t>0&&t!==43&&t!==44;
 // ---------- pedra de caverna (16 bits) ----------
 function makeStone(v,moss,dark){const [c,x]=mk(16,16);let sd=v*7919+31;const rr=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
   const P=dark?['#16110c','#2a231c','#3a3027','#4a3e32','#5a4c3c','#241e17']:['#1a140e','#3a3024','#5a4c3a','#7a6a50','#a2906c','#4a3e2e'];
@@ -810,9 +810,11 @@ function buildStage12(){
 // ---------------- colisão ----------------
 function solidC(c,r){if(c<0||c>=st.cols)return true;if(r<0)r=0;if(r>=st.rows)return false;return SOLID(st.T[r*st.cols+c]);}
 const tileAt=(c,r)=>(c<0||c>=st.cols||r<0||r>=st.rows)?0:st.T[r*st.cols+c];
+// pé na rampa: o bloco de enchimento debaixo da próxima rampa não segura o pé
+const slopeFoot=(o,c,y,i)=>i===2&&o===P&&(()=>{const r=Math.floor(y/TS),t=tileAt(c,r-1);return (t===43||t===44)&&y-r*TS<12;})();
 function moveX(o,dx){if(!dx)return 0;o.x+=dx;const ys=[o.y+1,o.y+o.h/2,o.y+o.h-2];
-  if(dx>0){const c=Math.floor((o.x+o.w-0.001)/TS);for(const y of ys)if(solidC(c,Math.floor(y/TS))){o.x=c*TS-o.w;return 1;}}
-  else{const c=Math.floor(o.x/TS);for(const y of ys)if(solidC(c,Math.floor(y/TS))){o.x=(c+1)*TS;return -1;}}
+  if(dx>0){const c=Math.floor((o.x+o.w-0.001)/TS);for(let i=0;i<3;i++){const y=ys[i];if(solidC(c,Math.floor(y/TS))&&!slopeFoot(o,c,y,i)){o.x=c*TS-o.w;return 1;}}}
+  else{const c=Math.floor(o.x/TS);for(let i=0;i<3;i++){const y=ys[i];if(solidC(c,Math.floor(y/TS))&&!slopeFoot(o,c,y,i)){o.x=(c+1)*TS;return -1;}}}
   return 0;}
 function moveY(o,dy){o.y+=dy;const xs=[o.x+1,o.x+o.w-1.001];
   if(dy>0){const r=Math.floor((o.y+o.h-0.001)/TS);if(r>=0&&r<st.rows)for(const x of xs)if(solidC(Math.floor(x/TS),r)){o.y=r*TS-o.h;o.vy=0;o.onGround=true;return 1;}}
@@ -882,7 +884,7 @@ function spawnSub(type,o,owner){
     if(Math.abs(ay)<0.05){const f=ax<0?-1:1;for(const deg of [18,45,72]){const a=deg*Math.PI/180;pproj.push({type,x:cx-4,y:cy-4,w:8,h:8,vx:f*3.1*Math.cos(a),vy:-3.1*Math.sin(a),t:0,owner,dmg:2,hit:new Map()});}}
     else{const th=Math.atan2(ay,ax);for(const k of [-0.38,0,0.38]){const a=th+k;pproj.push({type,x:cx-4,y:cy-4,w:8,h:8,vx:3.3*Math.cos(a),vy:3.3*Math.sin(a),t:0,owner,dmg:2,hit:new Map()});}}}}
 function playerPose(p){
-  if(p.state==='cling')return {f:(p.climbT>>3)&1?'climbB':'climbA'};
+  if(p.state==='cling'||(p.state==='ladder'&&!(p.attackT>0)&&!(p.throwPose>0)))return {f:(p.climbT>>3)&1?'climbB':'climbA'};
   if(p.state==='hurt'||p.state==='dead')return {f:'r2_d'};
   if(p.attackT>0){if(p.onGround&&p.crouch)return {f:'crouch2'};const t=ATK_T-p.attackT;return {f:t<2?'sl_4':t<5?'sl_1':t<8?'sl_2':t<11?'sl_3':'sl_5'};}
   if(p.throwPose>0)return {f:p.onGround&&p.crouch?'crouch2':'throw'};
@@ -893,6 +895,7 @@ function playerPose(p){
 function updatePlayer(){
   const p=P;if(p.inv>0)p.inv--;if(p.attackT>0)p.attackT--;if(p.throwPose>0)p.throwPose--;p.throwEvt=null;p.moving=false;
   const L=held('left'),R=held('right'),U=held('up'),D=held('down');
+  if(p.state==='normal')tryLadder(p,U,D);
   if(p.state==='hurt'){p.hurtT--;p.vy=Math.min(p.vy+GRAV,MAXF);moveX(p,p.vx);p.onGround=false;moveY(p,p.vy);
     if((p.hurtT<=0&&p.onGround)||p.hurtT<-40)p.state='normal';}
   else if(p.state==='cling'){
@@ -910,6 +913,7 @@ function updatePlayer(){
       else if(D){p.y+=CLIMB;const r=Math.floor((p.y+p.h)/TS);
         if(solidC(Math.floor((p.x+1)/TS),r)||solidC(Math.floor((p.x+p.w-1)/TS),r)){p.y=r*TS-p.h;p.state='normal';p.onGround=true;}}
       if(p.state==='cling'&&!wallAt(p.y+2)&&!wallAt(p.y+p.h-2)){p.state='normal';p.onGround=false;}}
+  }else if(p.state==='ladder'){updateLadder(p,L,R,U,D);
   }else{
     if(pressed('special')||MOUSE.fire||(pressed('attack')&&U&&p.sub)){tryThrow(0,MOUSE.fire);MOUSE.fire=false;}
     else if(pressed('attack')&&p.attackT===0&&p.throwPose===0){p.attackT=ATK_T;sfx('slash');}
@@ -925,7 +929,8 @@ function updatePlayer(){
     else if(pressed('jump')&&p.coyote>0&&p.vy>=0&&!(p.webT>0)){p.vy=JUMPV;p.onGround=false;p.coyote=0;p.crouch=false;p.airT=0;sfx('jump');}
     p.vy=Math.min(p.vy+GRAV,MAXF);
     const wh=moveX(p,vx+windAt(p));if(vx&&p.onGround){p.moving=true;p.runT++;}
-    const wasG=p.onGround;p.onGround=false;p.onPlat=false;moveY(p,p.vy);
+    if(wh&&p.onGround)stepUp(p,wh);
+    const wasG=p.onGround;p.onGround=false;p.onPlat=false;moveY(p,p.vy);slopeSnap(p,wasG);
     if(!p.onGround)p.airT++;else p.airT=0;
     if(wh&&!p.onGround&&p.vy>-4.2){const wc=wh>0?Math.floor((p.x+p.w+0.5)/TS):Math.floor((p.x-0.5)/TS);
       if(wc>=0&&wc<st.cols&&!st.noCling){p.state='cling';p.face=wh;p.vy=0;p.attackT=0;p.offWall=0;}}
@@ -2049,13 +2054,13 @@ function drawWorld(){
       const sx=m.dir<0?bx-w:bx;ctx.drawImage(TILEIMG[28],(yy*3)%12,yy,Math.max(1,Math.min(w,4)),2,sx,y+yy,w,2);ctx.fillStyle='#0c0e16';ctx.fillRect(m.dir<0?sx:sx+w-1,y+yy,1,2);}}
   const empty=(c,r)=>{const t=tileAt(c,r);return t===0||t===8;};
   for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){const t=st.T[r*st.cols+c];if(!t||t===8||((t===9||t===11)&&ARENA.naturalWidth))continue;
-    const x=c*TS,y=r*TS;ctx.drawImage(TILEIMG[t],x,y);
+    const x=c*TS,y=r*TS;ctx.drawImage(TILEIMG[t],x,y);if(t===43||t===44)continue;
     if(st.depth){const dd=st.depth[r*st.cols+c];if(dd>1){ctx.fillStyle=dd===2?'rgba(6,4,14,0.16)':dd===3?'rgba(6,4,14,0.3)':'rgba(6,4,14,0.44)';ctx.fillRect(x,y,16,16);}}
     if(st.type!=='hall'&&c>0&&c<st.cols-1){if(st.type!=='city'){ctx.fillStyle='#0c0c14';if(r>0&&empty(c,r-1)&&t!==13&&t!==15&&t!==17&&t!==21&&t!==31)ctx.fillRect(x,y,16,1);if(empty(c,r+1)&&r<st.rows-1)ctx.fillRect(x,y+15,16,1);}ctx.fillStyle='#0c0c14';if(empty(c-1,r))ctx.fillRect(x,y,1,16);if(empty(c+1,r))ctx.fillRect(x+15,y,1,16);}
     if(t===1&&st.type==='city'&&empty(c,r-1)){ctx.fillStyle='#50545e';ctx.fillRect(x,y-7,16,1);ctx.fillStyle='#a6acba';ctx.fillRect(x,y-8,16,1);ctx.fillRect(x,y-4,16,1);
       for(let i=1;i<16;i+=8){ctx.fillStyle='#a6acba';ctx.fillRect(x+i,y-8,1,8);ctx.fillStyle='#50545e';ctx.fillRect(x+i+1,y-7,1,7);}}}
   drawDecor(1);
-  drawCrystals();drawDarkTerrain();
+  drawLadders();drawCrystals();drawDarkTerrain();
   for(const d of st.doors){if(d.x+d.w<camX||d.x>camX+W)continue;ctx.fillStyle='#e0703a';ctx.fillRect(d.x-2,d.y-2,d.w+4,d.h+2);ctx.fillStyle='#5a1a0c';ctx.fillRect(d.x-1,d.y-1,d.w+2,d.h+1);ctx.fillStyle='#100404';ctx.fillRect(d.x,d.y,d.w,d.h);}
   for(const l of st.lanterns){if(l.cx<camX-20||l.cx>camX+W+20||l.cy<camY-40||l.cy>camY+VIEW_H+40)continue;
     if(SCRL[l.item]){if(!l.broken)drawScroll(l);continue;}
@@ -2429,6 +2434,45 @@ function updateSamurai(e,dx,py){if(e.hit>0)e.hit--;if(e.clank>0)e.clank--;if(e.g
     if(e.t>46){e.state='float';e.t=0;}}
   else if(e.state==='guard'){if(e.t>34){e.state='float';e.t=0;e.gcd=100;}}}
 
+
+// =====================================================================
+//  PEÇAS DE CENÁRIO DO EDITOR: degraus que se sobe andando, rampas e coluna de subir
+// =====================================================================
+const isLad=(c,r)=>!!(st.lad&&st.lad.has(r*st.cols+c));
+function ladTop(c,r){while(r>0&&isLad(c,r-1))r--;return r*TS;}
+function tryLadder(p,U,D){if(!st.lad||p.attackT>0||p.webT>0)return false;const lc=Math.floor((p.x+p.w/2)/TS);
+  if(U&&!pressed('attack')&&!pressed('special')&&isLad(lc,Math.floor((p.y+p.h/2)/TS))){p.state='ladder';p.ladC=lc;p.vy=0;return true;}
+  if(D&&p.onGround&&isLad(lc,Math.floor((p.y+p.h+2)/TS))){p.state='ladder';p.ladC=lc;p.vy=0;p.y+=3;p.onGround=false;p.onPlat=false;return true;}
+  return false;}
+function updateLadder(p,L,R,U,D){const lc=p.ladC;p.x=lc*TS+8-p.w/2;p.vy=0;p.crouch=false;
+  if(pressed('jump')){p.state='normal';p.vy=JUMPV*0.85;p.onGround=false;p.airT=0;if(L)p.face=-1;if(R)p.face=1;sfx('jump');return;}
+  if((L||R)&&!U&&!D){p.state='normal';p.face=L?-1:1;p.onGround=false;return;}
+  if(pressed('special')||MOUSE.fire){tryThrow(0,MOUSE.fire);MOUSE.fire=false;}
+  else if(pressed('attack')&&p.attackT===0){p.attackT=ATK_T;sfx('slash');}
+  if(p.attackT>0)return;
+  if(U||D)p.climbT=(p.climbT||0)+1;
+  const top=ladTop(lc,Math.floor((p.y+p.h-0.5)/TS));
+  if(U){p.y-=CLIMB;if(p.y+p.h<=top+2){p.y=top-p.h;p.state='normal';p.onGround=true;p.onPlat=true;return;}}
+  if(D){p.y+=CLIMB;const r=Math.floor((p.y+p.h)/TS);if(solidC(lc,r)){p.y=r*TS-p.h;p.state='normal';p.onGround=true;return;}}
+  if(!isLad(lc,Math.floor((p.y+p.h-1)/TS))&&!isLad(lc,Math.floor((p.y+p.h/2)/TS)))p.state='normal';}
+// degrau (peça 42): o ninja sobe andando, sem pular
+function stepUp(p,dir){const fc=dir>0?Math.floor((p.x+p.w+0.5)/TS):Math.floor((p.x-0.5)/TS),fr=Math.floor((p.y+p.h-2)/TS);
+  if(tileAt(fc,fr)!==42)return;const ny=fr*TS-p.h;for(let rr=Math.floor(ny/TS);rr<fr;rr++)if(solidC(fc,rr)||solidC(Math.floor((p.x+(dir>0?0:p.w-1))/TS),rr))return;
+  p.y=fr*TS-p.h;p.x+=dir*1.5;p.onGround=true;}
+// rampas (43 = sobe para a direita, 44 = desce para a direita): o pé acompanha a diagonal
+function slopeY(c,r,x){const t=tileAt(c,r);if(t===43)return r*TS+TS-(x-c*TS);if(t===44)return r*TS+(x-c*TS);return null;}
+function slopeSnap(p,wasG){if(p.vy<0)return;const fx=p.x+p.w/2,c=Math.floor(fx/TS),feet=p.y+p.h,r=Math.floor(feet/TS);let best=null;
+  for(const rr of [r-1,r,r+1]){const sy=slopeY(c,rr,fx);if(sy==null)continue;const d=feet-sy;
+    if(d>=-(wasG?8:1)&&d<=10&&(best==null||Math.abs(d)<Math.abs(feet-best)))best=sy;}
+  if(best!=null){p.y=best-p.h;p.vy=0;p.onGround=true;}}
+// desenho da coluna de subir: escada de madeira com cipó
+function drawLadders(){if(!st.lad)return;for(const i of st.lad){const c=i%st.cols,r=(i/st.cols)|0,x=c*TS,y=r*TS;
+  if(x>camX+W||x+16<camX||y>camY+VIEW_H||y+16<camY)continue;
+  ctx.fillStyle='#2a2218';ctx.fillRect(x+2,y,3,16);ctx.fillRect(x+11,y,3,16);ctx.fillStyle='#7a6444';ctx.fillRect(x+3,y,1,16);ctx.fillRect(x+12,y,1,16);
+  for(let k=3;k<16;k+=5){ctx.fillStyle='#4a3a26';ctx.fillRect(x+5,y+k,6,2);ctx.fillStyle='#a88a5e';ctx.fillRect(x+5,y+k,6,1);}
+  ctx.fillStyle='#3e6a34';ctx.fillRect(x+2+((c*5+r*3)%3)*5,y+((c*7+r*3)%10),1,4);ctx.fillStyle='#5a9a40';ctx.fillRect(x+3+((c*3+r)%2)*9,y+((c*5+r*7)%12),2,1);
+  if(!st.lad.has(i-st.cols)){ctx.fillStyle='#5a544a';ctx.fillRect(x,y-2,16,3);ctx.fillStyle='#a49e8e';ctx.fillRect(x,y-2,16,1);ctx.fillStyle='#4f8a3a';ctx.fillRect(x+1,y-3,3,1);ctx.fillRect(x+10,y-3,4,1);}}}
+
 // =====================================================================
 //  ATO III — FLORESTA DAS RUÍNAS (arte do Rafael) + ciclo de luz: claro / escuro / relâmpagos
 // =====================================================================
@@ -2447,7 +2491,12 @@ FOREST_IMG[2].onload=()=>{const t36=TILEIMG[36].getContext('2d'),t35=TILEIMG[35]
   t36.drawImage(FOREST_IMG[2],85,160,16,16,0,0,16,16);t35.drawImage(FOREST_IMG[2],85,176,16,16,0,0,16,16);
   t35.fillStyle='#2e5a2a';t35.fillRect(0,0,16,2);t35.fillStyle='#4f8a3a';for(let x=0;x<16;x++)if((x*7)%5<3)t35.fillRect(x,0,1,1+((x*3)%2));t35.fillStyle='#8a9aa0';t35.fillRect(0,2,16,1);
   const [c,x]=mk(30,64);for(let y=0;y<64;y+=32)x.drawImage(FOREST_IMG[2],86,148,30,32,0,y,30,32);x.fillStyle='rgba(10,20,14,0.38)';x.fillRect(0,0,30,64);
-  x.fillStyle='rgba(0,0,0,0.5)';x.fillRect(0,0,2,64);x.fillRect(28,0,2,64);FCOL=c;};
+  x.fillStyle='rgba(0,0,0,0.5)';x.fillRect(0,0,2,64);x.fillRect(28,0,2,64);FCOL=c;buildEditorTiles();};
+TILEIMG[42]=mk(16,16)[0];TILEIMG[43]=mk(16,16)[0];TILEIMG[44]=mk(16,16)[0];
+function buildEditorTiles(){const g42=TILEIMG[42].getContext('2d');g42.clearRect(0,0,16,16);g42.drawImage(TILEIMG[35],0,0);g42.fillStyle='#b8c0c4';g42.fillRect(0,2,16,1);g42.fillStyle='rgba(0,0,0,.25)';g42.fillRect(0,14,16,2);
+  for(const [id,dir] of [[43,1],[44,-1]]){const g=TILEIMG[id].getContext('2d');g.clearRect(0,0,16,16);
+    for(let x=0;x<16;x++){const top=dir>0?15-x:x;g.drawImage(TILEIMG[36],x,top,1,16-top,x,top,1,16-top);
+      g.fillStyle='#4f8a3a';g.fillRect(x,top,1,1);g.fillStyle='#2e5a2a';g.fillRect(x,top+1,1,1);g.fillStyle='#8a9aa0';g.fillRect(x,top+2,1,1);}}}
 FOREST_IMG[3].onload=()=>{TILEIMG[37].getContext('2d').drawImage(FOREST_IMG[3],150,97,16,16,0,0,16,16);};
 function buildStage31(){
   let X=0;const pan=[];for(const [i,m] of FOREST_SEQ){pan.push({i,m,x:X,w:FOREST_DEF[i].w,dy:FOREST_DEF[i].dy});X+=FOREST_DEF[i].w;}
@@ -2637,6 +2686,7 @@ const DEV_EN=[['soldier','Soldado'],['thrower','Bombardeiro'],['crawler','Cachor
   ['rninja','Ninja da Rua'],['mech','Maquinista'],['crow','Corvo'],['golem','Golem'],['spider','Aranha'],['spiderh','Aranha (teto)'],['cbat','Morcego'],['monkey','Macaco Ninja'],['scrow','Corvo Sombra'],['snake','Cobra Verde'],['samurai','Samurai Fantasma']];
 const DEV_ST=[['windmill','Azul · Moinho'],['shuriken','Cinza · Shuriken'],['fire','Laranja · Fogo'],['clone','Verde · Clone'],
   ['hp','Vermelha · Vida'],['life','Vermelha · Vida extra'],['np20','Roxa · Recarga'],['bonus1000','Dourada · Pontos']];
+const DEV_SC=[['wall','Parede'],['stairR','Escada subindo ↗'],['stairD','Escada descendo ↘'],['rampR','Rampa subindo ↗'],['rampD','Rampa descendo ↘'],['ladder','Coluna de subir'],['plat','Piso suspenso']];
 const DEV_FLY=['bat','hawk','crow','scrow'],DEV_HANG=['cbat','spiderh'];
 const DEV={on:false,tab:'e',sel:'soldier',inv:false,time:false,E:{},hist:[],drag:null,flash:null};
 try{DEV.E=JSON.parse(localStorage.getItem('shadowShinobiDev')||'{}')||{};}catch(_){DEV.E={};}
@@ -2652,7 +2702,14 @@ function devApply(s){const e=DEV.E[s.id];s.spawns.forEach((sp,i)=>sp.oi=i);s.lan
   for(const a of e.add){
     if(a.k==='e')s.spawns.push({type:a.t,x:a.c*TS+3,row:a.r,ref:null,was:false,dev:a});
     else if(a.k==='s')s.lanterns.push({cx:a.c*TS+8,cy:a.r*TS+8,surf:null,item:a.t,broken:false,ph:a.c*0.7,dev:a});
-    else if(a.k==='b'&&a.c>=0&&a.c<s.cols&&a.r>=0&&a.r<s.rows)s.T[a.r*s.cols+a.c]=27;}}
+    else if(a.k==='b'&&a.c>=0&&a.c<s.cols&&a.r>=0&&a.r<s.rows)s.T[a.r*s.cols+a.c]=27;
+    else if(a.k==='t'&&a.c>=0&&a.c<s.cols&&a.r>=0&&a.r<s.rows)s.T[a.r*s.cols+a.c]=a.t==='w'?36:a.t;
+    else if(a.k==='del'&&a.c>=0&&a.c<s.cols&&a.r>=0&&a.r<s.rows)s.T[a.r*s.cols+a.c]=0;
+    else if(a.k==='l'&&a.c>=0&&a.c<s.cols&&a.r>=0&&a.r<s.rows){(s.lad||(s.lad=new Set())).add(a.r*s.cols+a.c);}}
+  // parede: topo com musgo quando não tem nada em cima
+  for(const a of e.add)if(a.k==='t'&&a.t==='w'&&a.c>=0&&a.c<s.cols&&a.r>=0&&a.r<s.rows){const up=a.r>0?s.T[(a.r-1)*s.cols+a.c]:0;s.T[a.r*s.cols+a.c]=up>0&&up!==43&&up!==44?36:35;}
+  // topo da coluna de subir vira piso para ficar em pé
+  if(s.lad){s.plats=s.plats||[];for(const i of s.lad)if(!s.lad.has(i-s.cols)){const c=i%s.cols,r=(i/s.cols)|0;s.plats.push({x0:c*TS,x1:c*TS+TS,y:r*TS,lad:true});}}}
 // recarrega a fase mantendo câmera, ninja e tempo
 function devReload(){const keep={x:P.x,y:P.y,hp:P.hp,face:P.face,t:G.time,cx:camX,cy:camY,cp:G.cp};
   loadStage(G.stageId);Object.assign(P,{x:keep.x,y:keep.y,hp:keep.hp,face:keep.face,vy:0,state:'normal'});G.time=keep.t;G.cp=keep.cp;camX=keep.cx;camY=keep.cy;if(boss)G.bossBar=16;}
@@ -2668,15 +2725,32 @@ function devPlace(wx,wy){const c=Math.floor(wx/TS),r=Math.floor(wy/TS);if(c<0||c
     ed.add.push({k:'e',t:DEV.sel,c,r:row});}
   else if(DEV.tab==='s')ed.add.push({k:'s',t:DEV.sel,c,r});
   else if(DEV.tab==='b'){if(devSolid(c,r)){DEV.hist.pop();devMsg('Já tem bloco aqui');return;}ed.add.push({k:'b',c,r});}
+  else if(DEV.tab==='c'){const n=devScene(ed,c,r);if(!n){DEV.hist.pop();return;}}
   devSave();devReload();DEV.flash={x:c*TS+8,y:r*TS+8,t:20};}
+// coloca as peças de cenário (cada toque = uma peça; escadas e rampas vêm com 4 blocos e o enchimento embaixo)
+function devScene(ed,c,r){const free=(cc,rr)=>cc>=0&&cc<st.cols&&rr>=0&&rr<st.rows&&!devSolid(cc,rr)&&!isLad(cc,rr)&&!ed.add.some(a=>(a.k==='t'||a.k==='l')&&a.c===cc&&a.r===rr);
+  const fill=(cc,rr)=>{for(let k=rr;k<st.rows&&k<rr+10&&free(cc,k);k++)ed.add.push({k:'t',t:'w',c:cc,r:k});};
+  const sel=DEV.sel;let n=0;
+  if(sel==='wall'){if(!free(c,r)){devMsg('Já tem algo aqui');return 0;}ed.add.push({k:'t',t:'w',c,r});return 1;}
+  if(sel==='plat'){for(const cc of [c,c+1])if(free(cc,r)){ed.add.push({k:'t',t:37,c:cc,r});n++;}if(!n)devMsg('Já tem algo aqui');return n;}
+  if(sel==='ladder'){for(let k=r;k<st.rows&&free(c,k);k++){ed.add.push({k:'l',c,r:k});n++;}if(!n)devMsg('Toque num espaço vazio');return n;}
+  const up=sel==='stairR'||sel==='rampR',tile=sel.startsWith('stair')?42:(up?43:44);
+  for(let i=0;i<4;i++){const cc=c+i,rr=up?r-i:r+i;if(!free(cc,rr))break;ed.add.push({k:'t',t:tile,c:cc,r:rr});fill(cc,rr+1);n++;}
+  if(!n)devMsg('Toque num espaço vazio');return n;}
 function devErase(wx,wy){const ed=devEd(G.stageId),c=Math.floor(wx/TS),r=Math.floor(wy/TS);
+  // peças de cenário colocadas por você (a coluna sai inteira)
+  const li=ed.add.findIndex(a=>a.k==='l'&&a.c===c&&a.r===r);
+  if(li>=0){devPush();let r0=r,r1=r;while(ed.add.some(a=>a.k==='l'&&a.c===c&&a.r===r0-1))r0--;while(ed.add.some(a=>a.k==='l'&&a.c===c&&a.r===r1+1))r1++;
+    ed.add=ed.add.filter(a=>!(a.k==='l'&&a.c===c&&a.r>=r0&&a.r<=r1));devSave();devReload();return;}
+  const ti=ed.add.findIndex(a=>a.k==='t'&&a.c===c&&a.r===r);
+  if(ti>=0){devPush();ed.add.splice(ti,1);devSave();devReload();return;}
   const bi=ed.add.findIndex(a=>a.k==='b'&&a.c===c&&a.r===r);
   if(bi>=0){devPush();ed.add.splice(bi,1);devSave();devReload();return;}
   let best=null,bd=18;
   for(const l of st.lanterns){if(l.broken)continue;const d=Math.hypot(l.cx-wx,l.cy-wy);if(d<bd){bd=d;best={l};}}
   for(const sp of st.spawns){const p=devSpawnPos(sp),d=Math.hypot(p.x-wx,p.y-wy);if(d<bd){bd=d;best={sp};}}
   for(const e of enemies){if(e.dead||!e.sp)continue;const d=Math.hypot(e.x+e.w/2-wx,e.y+e.h/2-wy);if(d<bd){bd=d;best={sp:e.sp};}}
-  if(!best){devMsg('Nada para apagar aqui');return;}
+  if(!best){if(c>=0&&c<st.cols&&r>=0&&r<st.rows&&st.T[r*st.cols+c]>0){devPush();ed.add.push({k:'del',c,r});devSave();devReload();return;}devMsg('Nada para apagar aqui');return;}
   devPush();const o=best.l||best.sp;
   if(o.dev){const i=ed.add.indexOf(ed.add.find(a=>a===o.dev||(a.k===o.dev.k&&a.c===o.dev.c&&a.r===o.dev.r&&a.t===o.dev.t)));if(i>=0)ed.add.splice(i,1);}
   else if(best.l)ed.rl.push(o.oi);else ed.rs.push(o.oi);
@@ -2704,18 +2778,19 @@ function devDraw(){const f=G.frame;ctx.save();ctx.beginPath();ctx.rect(0,HUD,W,V
   ctx.strokeStyle='#ffe060';ctx.strokeRect(Math.round(P.x)-1.5,Math.round(P.y)-1.5,P.w+3,P.h+3);
   ctx.restore();ctx.fillStyle='rgba(0,0,0,0.6)';ctx.fillRect(0,HUD,W,10);drawText('MODO DEV · FASE '+G.stageId,4,HUD+2,(f>>4)&1?'#ffe060':'#ffffff');}
 function devBuild(){const g=document.getElementById('devgrid');g.innerHTML='';
-  const list=DEV.tab==='e'?DEV_EN:DEV.tab==='s'?DEV_ST:[];
+  const list=DEV.tab==='e'?DEV_EN:DEV.tab==='s'?DEV_ST:DEV.tab==='c'?DEV_SC:[];
   for(const [k,n] of list){const b=document.createElement('button');b.textContent=n;b.className=DEV.sel===k?'sel':'';
     b.onclick=()=>{DEV.sel=k;devBuild();};g.appendChild(b);}
   if(DEV.tab==='b')g.innerHTML='<div class="dinfo">Toque num espaço vazio para colocar uma caixa sólida (dá para subir nela).</div>';
-  if(DEV.tab==='x')g.innerHTML='<div class="dinfo">Toque num inimigo, pedra ou caixa para tirar. Marcas vermelhas = originais, verdes = suas.</div>';
+  if(DEV.tab==='c'){const d=document.createElement('div');d.className='dinfo';d.textContent={wall:'Toque para pôr um bloco de pedra sólido. Toque de novo para empilhar.',stairR:'4 degraus subindo para a direita a partir do toque. O ninja sobe andando.',stairD:'4 degraus descendo para a direita a partir do toque.',rampR:'Rampa diagonal subindo para a direita (4 blocos).',rampD:'Rampa diagonal descendo para a direita (4 blocos).',ladder:'Coluna do toque até o chão. ↑ sobe, ↓ desce, andar para o lado sai. Dá para passar na frente.',plat:'Piso de pedra flutuante (2 blocos).'}[DEV.sel]||'';g.appendChild(d);}
+  if(DEV.tab==='x')g.innerHTML='<div class="dinfo">Toque num inimigo, pedra, caixa ou peça de cenário para tirar. Também apaga paredes do cenário original.</div>';
   if(DEV.tab==='n')g.innerHTML='<div class="dinfo">Toque onde o ninja deve aparecer. Depois aperte JOGAR.</div>';
   document.querySelectorAll('#devtabs button').forEach(b=>b.classList.toggle('sel',b.dataset.t===DEV.tab));
   document.getElementById('dinv').classList.toggle('sel',DEV.inv);document.getElementById('dtime').classList.toggle('sel',DEV.time);
   document.getElementById('dstage').value=G.stageId;}
 (function(){
   const pan=document.getElementById('devpanel');
-  pan.querySelectorAll('#devtabs button').forEach(b=>b.onclick=()=>{DEV.tab=b.dataset.t;if(DEV.tab==='e'&&!DEV_EN.some(e=>e[0]===DEV.sel))DEV.sel='soldier';if(DEV.tab==='s'&&!DEV_ST.some(e=>e[0]===DEV.sel))DEV.sel='windmill';devBuild();});
+  pan.querySelectorAll('#devtabs button').forEach(b=>b.onclick=()=>{DEV.tab=b.dataset.t;if(DEV.tab==='e'&&!DEV_EN.some(e=>e[0]===DEV.sel))DEV.sel='soldier';if(DEV.tab==='s'&&!DEV_ST.some(e=>e[0]===DEV.sel))DEV.sel='windmill';if(DEV.tab==='c'&&!DEV_SC.some(e=>e[0]===DEV.sel))DEV.sel='wall';devBuild();});
   document.getElementById('devbtn').onclick=e=>{e.preventDefault();aInit();devToggle();};
   document.getElementById('dplay').onclick=()=>devToggle(false);
   document.getElementById('dinv').onclick=()=>{DEV.inv=!DEV.inv;devBuild();};
