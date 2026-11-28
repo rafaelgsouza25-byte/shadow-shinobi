@@ -453,8 +453,11 @@ TILEIMG[25]=(()=>{const [c,x]=mk(16,16);const R=(a,b,w,h,col)=>{x.fillStyle=col;
 TILEIMG[26]=(()=>{const [c,x]=mk(16,16);const R=(a,b,w,h,col)=>{x.fillStyle=col;x.fillRect(a,b,w,h);};
   R(0,0,16,16,'#9c3a2a');for(let y=0;y<16;y+=3){R(0,y,16,1,'#561a14');for(let i=((y/3)&1)*4;i<16;i+=8)R(i,y+1,1,2,'#561a14');}
   for(let i=0;i<16;i+=5)R(i,(i*7)%14+1,2,1,'#b44c38');return c;})();
+// ===== FASE 1-1 (v2): telhados no ritmo da 1-1 do Ninja Gaiden II de NES + o rascunho do Rafael =====
+// parede de tijolo no começo · telhado longo · caixa d'água · arco (passa por baixo ou sobe) · escada de mão até o prédio alto
+// · morro de degraus · colunata com laje · prédio alto · pisos flutuantes · pilares em degrau · poço de descida até a rua
 function buildStage11(){
-  const S=30,s=newStage('1-1',246,'city',33);s.blds=[];s.street={c0:166,c1:245,row:S};
+  const S=30,s=newStage('1-1',246,'city',33);s.blds=[];s.street={c0:160,c1:245,row:S};s.edDeco=[];s.lad=new Set();
   const set=(c,r,v)=>{if(c>=0&&c<s.cols&&r>=0&&r<s.rows)s.T[r*s.cols+c]=v;};
   const solid=(c0,c1,r0,r1)=>{for(let c=c0;c<=c1;c++)for(let r=r0;r<=r1;r++)set(c,r,8);};
   const B=(c0,nb,r,kind)=>{const x=c0*TS-9,y=r*TS-12;let H,z;
@@ -465,32 +468,45 @@ function buildStage11(){
   const tank=(c,r,w,h)=>{for(let i=0;i<w;i++)for(let j=0;j<h;j++)set(c+i,r+j,8);s.tanks.push({x:c*TS,y:r*TS,w:w*TS,h:h*TS,img:makeTank(w*TS-4,h*TS)});};
   const lantern=(c,surf,up,item)=>s.lanterns.push({cx:c*TS+8,cy:surf*TS-up,surf:surf*TS,item,broken:false,ph:c*0.7});
   const spawn=(type,c,r)=>s.spawns.push({type,x:c*TS+3,row:r,ref:null,was:false});
-  // A — telhados
-  B(0,10,10);lantern(7,10,22,'np10');tank(12,7,2,3);spawn('soldier',18,10);
-  B(21,2,7,'tall');lantern(24,7,40,'windmill');spawn('soldier',25,7);spawn('bat',30,4);lantern(29,10,30,'bonus500');
-  // B
-  B(33,9,10);B(36,4,6,'tall');lantern(41,6,40,'shuriken');spawn('soldier',44,6);spawn('crawler',50,10);
-  lantern(52,10,22,'hp');tank(56,8,2,2);spawn('bat',58,3);
-  // C
-  B(64,10,10);B(66,2,7,'tall');B(74,3,3,'tall');lantern(70,7,40,'clone');lantern(80,3,24,'np20');
-  spawn('soldier',69,7);spawn('thrower',81,3);spawn('soldier',87,10);spawn('bat',92,4);lantern(90,10,40,'fire');
-  // D
-  B(98,11,10);B(100,4,8,'tall');B(114,3,5,'tall');spawn('soldier',108,8);lantern(106,8,22,'np10');
-  lantern(120,5,40,'hp');spawn('soldier',118,5);spawn('thrower',122,5);tank(127,7,2,3);spawn('bat',128,3);
-  // E — último telhado alto
-  B(134,12,10);B(136,3,6,'tall');B(150,3,6,'tall');spawn('soldier',140,6);spawn('soldier',148,10);lantern(142,6,24,'shuriken');
-  spawn('thrower',156,6);spawn('bat',152,3);lantern(154,6,44,'bonus1000');spawn('crawler',163,10);lantern(167,10,22,'np10');
-  // F — descida: telhados cada vez mais baixos, escadaria e a rua
-  B(195,3,17,'back');B(206,3,21,'back');B(219,2,18,'back');B(229,4,22,'back');B(240,2,19,'back');
-  B(171,4,15);spawn('soldier',179,15);lantern(175,15,26,'hp');spawn('bat',182,11);
-  B(184,3,20);spawn('thrower',190,20);lantern(187,20,26,'np20');
-  for(let i=0;i<9;i++){set(194+i,21+i,25);for(let r=22+i;r<S;r++)set(194+i,r,26);}
-  for(let c=166;c<=245;c++)for(let r=S;r<=S+2;r++)set(c,r,8);
-  spawn('crawler',208,S);spawn('soldier',212,S);lantern(215,S,22,'np10');spawn('bat',218,26);spawn('thrower',222,S);
-  spawn('crawler',226,S);spawn('soldier',230,S);lantern(233,S,36,'hp');spawn('soldier',237,S);
+  const brick=(c0,c1,r0,r1)=>{for(let c=c0;c<=c1;c++)for(let r=r0;r<=r1;r++)set(c,r,r===r0?25:26);};
+  const pillar=(c,r0,r1)=>{for(let r=r0;r<=r1;r++)set(c,r,r===r0?46:45);};
+  const ladder=(c,r0,r1)=>{for(let r=r0;r<=r1;r++)s.lad.add(r*s.cols+c);};
+  const deco=(z,c0,c1,r0,r1,raw)=>{for(let c=c0;c<=c1;c++)for(let r=r0;r<=r1;r++)s.edDeco.push({c,r,t:raw==='p'?45:raw==='w'?36:raw,z,raw});};
+  const slab=(c0,c1,r)=>deco('o',c0,c1,r,r,37);                    // piso flutuante: passa por baixo e sobe por cima
+  const arch=(c0,c1,r)=>{deco('o',c0,c1,r,r,'w');deco('b',c0+1,c1-1,r+1,9,'w');deco('f',c0,c0,r+1,9,'p');deco('f',c1,c1,r+1,9,'p');};
+  const hill=(c,top,w)=>{for(let i=0;i<4;i++){set(c+i,9-i,42);for(let r=10-i;r<=9;r++)set(c+i,r,26);}   // degraus subindo
+    brick(c+4,c+3+w,top,9);for(let i=0;i<4;i++){const cc=c+4+w+i,rr=top+i;set(cc,rr,42);for(let r=rr+1;r<=9;r++)set(cc,r,26);}};
+  // A — começo: parede de tijolo com coluna, telhado longo, caixa d'água, arco e escada de mão até o prédio alto
+  B(0,11,10);deco('b',0,0,0,9,'w');deco('b',1,1,0,9,'p');
+  lantern(6,10,22,'np10');tank(8,7,2,3);spawn('soldier',13,10);
+  arch(15,20,7);lantern(17,7,20,'shuriken');spawn('bat',19,3);
+  deco('b',24,24,4,9,'p');ladder(26,4,9);
+  B(27,2,4,'tall');lantern(30,4,30,'windmill');spawn('thrower',31,4);
+  // B — pulo, coluna na frente, morro de degraus, colunata com laje, caixa d'água
+  B(36,11,10);deco('f',39,39,5,9,'p');
+  hill(43,6,5);lantern(49,6,22,'np10');spawn('soldier',48,6);spawn('bat',50,2);
+  for(const c of [57,60,63])deco('b',c,c,6,9,'p');slab(56,64,5);lantern(60,5,20,'hp');spawn('crawler',62,10);
+  tank(66,8,2,2);
+  // C — prédio alto (dá para pular em cima), pisos flutuantes e escada de mão até o telhado mais alto
+  B(72,12,10);brick(72,73,9,9);B(74,4,7,'tall');lantern(80,7,24,'clone');spawn('soldier',82,7);
+  slab(89,92,7);slab(93,96,5);spawn('bat',92,2);
+  deco('b',96,96,4,9,'w');ladder(97,4,9);B(98,2,4,'tall');spawn('thrower',101,4);lantern(102,4,30,'np20');
+  // D — arco, pilares em degrau (sobe pulando de um para o outro), caixa d'água
+  B(111,11,10);arch(115,120,7);spawn('soldier',117,10);lantern(118,7,20,'fire');
+  for(const [c,r] of [[123,8],[127,6],[131,4]]){pillar(c,r,9);pillar(c+1,r,9);}lantern(132,4,24,'bonus1000');spawn('bat',129,1);
+  tank(136,7,2,3);spawn('soldier',139,10);spawn('crawler',142,10);
+  // E — último telhado e o poço: desce pela escada de mão ou pulando de piso em piso até a rua
+  B(147,4,10);lantern(150,10,22,'hp');spawn('soldier',155,10);
+  ladder(160,10,29);for(const c of [162,172])deco('b',c,c,4,29,'p');
+  slab(163,166,14);slab(168,171,18);slab(163,166,22);slab(168,171,26);spawn('bat',167,15);spawn('bat',166,23);
+  // F — a rua
+  B(178,3,17,'back');B(190,3,21,'back');B(203,2,18,'back');B(214,4,22,'back');B(230,3,19,'back');
+  for(let c=160;c<=245;c++)for(let r=S;r<=S+2;r++)set(c,r,8);
+  spawn('crawler',182,S);spawn('soldier',188,S);lantern(192,S,26,'np20');spawn('thrower',196,S);spawn('soldier',205,S);
+  spawn('crawler',212,S);spawn('bat',218,26);spawn('soldier',224,S);lantern(228,S,36,'hp');spawn('thrower',233,S);spawn('soldier',238,S);
   s.blds.sort((a,b)=>a.z-b.z);
-  s.cps=[3,65,99,135,[172,15],[204,S]];s.cpMode='x';
-  s.deathY=x=>x<171*TS?13*TS+10:s.rows*TS+10;s.camLock=()=>P.x<166*TS;
+  s.cps=[3,37,73,112,148,[176,S],[206,S]];s.cpMode='x';
+  s.deathY=x=>x<160*TS?13*TS+10:s.rows*TS+10;s.camLock=()=>P.x<160*TS;
   s.exit={x:241*TS,y:0,w:200,h:s.rows*TS};return s;}
 for(const [k,v] of [[5,4],[6,5],[7,6]]){const [c,x]=mk(16,16);x.drawImage(makeStone(v,false,true),0,0);x.fillStyle='rgba(6,4,10,0.38)';x.fillRect(0,0,16,16);BACKIMG[k]=c;}
 const hash2=(c,r)=>(((c*73856093)^(r*19349663))>>>0)%997;
@@ -834,7 +850,7 @@ const STAGES={'1-1':{b:()=>buildStage11(),time:250},'1-2':{b:()=>buildStage12(),
   '2-1':{b:()=>buildStage21(),time:220},'2-2':{b:()=>buildStage22(),time:280},'2-3':{b:()=>buildStage23(),time:180,boss:'roxo'},'3-1':{b:()=>buildStage31(),time:260}};
 const NEXT={'1-1':'1-2','1-2':'2-1','2-1':'2-2','2-2':'2-3','2-3':'3-1','3-1':null};
 function loadStage(id){
-  st=STAGES[id].b();devApply(st);G.stageId=id;G.time=STAGES[id].time;
+  st=STAGES[id].b();devApply(st);edLayers(st);G.stageId=id;G.time=STAGES[id].time;
   enemies=[];pproj=[];eproj=[];items=[];parts=[];hist=[];boss=null;G.tick=0;G.shake=0;G.wind=0;
   const cpv=st.cps[Math.min(G.cp,st.cps.length-1)],c=Array.isArray(cpv)?cpv[0]:cpv,r=Array.isArray(cpv)?cpv[1]:10;
   Object.assign(P,{webT:0,x:c*TS+3,y:r*TS-22,vx:0,vy:0,face:1,onGround:true,state:'normal',attackT:0,throwPose:0,hp:16,inv:0,crouch:false,hurtT:0,deadT:0,offWall:0,airT:0});
@@ -2514,7 +2530,7 @@ function drawEdDeco(z,EDT){if(!st.edDeco)return;const near=z==='f'?{x:P.x-6,y:P.
 // limpar a fase: tira prédios, caixas, inimigos, itens e deixa só a linha onde o ninja anda
 const DEV_CLEAR_OK=['city','mountain'];
 function devClearStage(s){const cp=s.cps[0],fr=Array.isArray(cp)?cp[1]:10;
-  s.T.fill(0);s.B.fill(0);s.tanks=[];s.lanterns=[];s.spawns=[];s.doors=[];s.decor=null;s.mouths=null;s.street=null;s.plats=[];s.depth=null;
+  s.T.fill(0);s.B.fill(0);s.edDeco=[];s.lad=null;s.tanks=[];s.lanterns=[];s.spawns=[];s.doors=[];s.decor=null;s.mouths=null;s.street=null;s.plats=[];s.depth=null;
   s.cps=s.cps.map(v=>[Array.isArray(v)?v[0]:v,fr]);s.deathY=()=>(fr+3)*TS+10;s.camLock=()=>true;
   for(let c=0;c<s.cols;c++)for(let r=fr;r<Math.min(s.rows,fr+3);r++)s.T[r*s.cols+c]=s.type==='city'?8:(r===fr?35:36);
   if(s.type==='city'){const nb=Math.ceil(s.cols*TS/48),y=fr*TS-12;s.blds=[{x:-9,y,nb,H:(fr+4)*TS-y,shop:false,door:1,dark:false,z:2,w:12+48*nb+22,c:null}];}
@@ -2742,8 +2758,10 @@ const DEV_SC=[['wall','Parede'],['stairR','Escada subindo ↗'],['stairD','Escad
 const DEV_FLY=['bat','hawk','crow','scrow'],DEV_HANG=['cbat','spiderh'];
 const DEV={on:false,tab:'e',sel:'soldier',inv:false,time:false,E:{},hist:[],drag:null,flash:null};
 try{DEV.E=JSON.parse(localStorage.getItem('shadowShinobiDev')||'{}')||{};}catch(_){DEV.E={};}
+// quando uma fase é refeita, o rascunho antigo dela fica guardado com outro nome e não se mistura com a nova
+const STAGE_V={'1-1':2};for(const id in STAGE_V){const e=DEV.E[id];if(e&&(e.v||1)!==STAGE_V[id]){DEV.E[id+' (rascunho v'+(e.v||1)+')']=e;delete DEV.E[id];}}
 function devSave(){try{localStorage.setItem('shadowShinobiDev',JSON.stringify(DEV.E));}catch(_){}}
-function devEd(id){return DEV.E[id]||(DEV.E[id]={add:[],rs:[],rl:[]});}
+function devEd(id){return DEV.E[id]||(DEV.E[id]={add:[],rs:[],rl:[],v:STAGE_V[id]||1});}
 // caixa de madeira (bloco sólido que você pode colocar)
 TILEIMG[27]=(()=>{const [c,x]=mk(16,16);const R=(a,b,w,h,col)=>{x.fillStyle=col;x.fillRect(a,b,w,h);};
   R(0,0,16,16,'#1a0e06');R(1,1,14,14,'#a0642a');R(1,1,14,1,'#d89a50');R(1,1,1,14,'#c4823e');R(14,1,1,14,'#6a3e18');R(1,14,14,1,'#5a3212');
@@ -2763,7 +2781,10 @@ function devApply(s){const e=DEV.E[s.id];s.spawns.forEach((sp,i)=>sp.oi=i);s.lan
   // parede: topo com musgo quando não tem nada em cima
   for(const a of e.add)if(a.k==='t'&&!a.z&&a.t==='w'&&a.c>=0&&a.c<s.cols&&a.r>=0&&a.r<s.rows){const up=a.r>0?s.T[(a.r-1)*s.cols+a.c]:0;s.T[a.r*s.cols+a.c]=up>0&&up!==43&&up!==44?36:35;}
   for(const a of e.add)if(a.k==='t'&&!a.z&&a.t==='p'&&a.c>=0&&a.c<s.cols&&a.r>=0&&a.r<s.rows){const up=a.r>0?s.T[(a.r-1)*s.cols+a.c]:0;s.T[a.r*s.cols+a.c]=up===45||up===46?45:46;}
-  // camadas: topo de parede/pilar e piso de cima nas plataformas
+}
+// camadas: topo de parede/pilar e piso de cima nas plataformas (vale para a fase original e para as suas peças)
+function edLayers(s){
+  // topo de parede/pilar e piso de cima nas plataformas
   if(s.edDeco){const K=new Map();for(const d of s.edDeco)K.set(d.z+':'+d.c+','+d.r,d);
     for(const d of s.edDeco){const up=K.get(d.z+':'+d.c+','+(d.r-1));
       if(d.raw==='w')d.t=up?36:35;else if(d.raw==='p')d.t=up&&up.raw==='p'?45:46;
