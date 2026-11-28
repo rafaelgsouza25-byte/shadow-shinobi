@@ -459,7 +459,7 @@ TILEIMG[26]=(()=>{const [c,x]=mk(16,16);const R=(a,b,w,h,col)=>{x.fillStyle=col;
 // · desce para o telhado baixo · casinha de dois andares · prédios altos com vãos (cai no telhado de baixo e escala de volta)
 // · telhado baixo com caixa · buraco · último prédio alto · desce escalando a parede até a rua
 function buildStage11(){
-  const S=30,s=newStage('1-1',246,'city',33);s.blds=[];s.street={c0:173,c1:245,row:S};s.edDeco=[];s.plats=[];
+  const S=30,s=newStage('1-1',246,'city',33);s.blds=[];s.street={c0:171,c1:245,row:S};s.edDeco=[];s.plats=[];
   // casinhas e caixas d'água ficam no fundo do telhado: o ninja passa reto na frente delas OU pula e fica em pé em cima (↓+pular desce)
   const top=(c0,c1,r)=>s.plats.push({x0:c0*TS,x1:(c1+1)*TS,y:r*TS});
   const set=(c,r,v)=>{if(c>=0&&c<s.cols&&r>=0&&r<s.rows)s.T[r*s.cols+c]=v;};
@@ -491,21 +491,26 @@ function buildStage11(){
   orb(88,2,'np20');spawn('soldier',90,5);spawn('bat',96,3);spawn('crawler',95,11);
   orb(101,2,'clone');spawn('soldier',103,5);spawn('bat',109,2);spawn('crawler',108,11);
   orb(115,1,'bonus1000');spawn('thrower',116,4);spawn('crawler',121,11);
-  // 6 — telhado baixo com caixa, buraco e telhado do meio
-  B(123,7,10);tank(127,8,2,2);spawn('soldier',131,10);spawn('soldier',138,10);orb(135,7,'hp');
-  B(147,3,7);orb(151,4,'fire');spawn('thrower',154,7);spawn('bat',150,3);
-  // 7 — último prédio alto; a borda direita é uma parede: desce escalando (tem beirais no caminho) até a rua
-  B(160,4,6);spawn('soldier',166,6);orb(170,3,'np10');
-  for(const [c,r] of [[173,13],[173,19],[173,24]]){set(c,r,25);set(c+1,r,25);}
-  spawn('bat',176,12);spawn('bat',178,20);
-  // 8 — a rua até o fim
-  B(180,3,17,'back');B(192,3,21,'back');B(205,2,18,'back');B(216,4,22,'back');B(232,3,19,'back');
-  for(let c=173;c<=245;c++)for(let r=S;r<=S+2;r++)set(c,r,8);
-  spawn('crawler',184,S);spawn('soldier',190,S);orb(194,27,'np20');spawn('thrower',198,S);spawn('soldier',207,S);
+  // 6 — prédio de dois andares: telhado largo embaixo e o andar de cima recuado (passa na frente dele ou pula em cima), com antenas
+  B(123,7,10);B(127,3,7,'shed');deco('b',129,129,5,6,'p');deco('b',134,134,5,6,'p');
+  orb(128,4,'hp');orb(133,4,'np10');spawn('soldier',125,10);spawn('soldier',132,7);spawn('thrower',140,10);spawn('bat',137,3);
+  // 7 — a parede do prédio mais alto: escala do telhado baixo até o topo
+  B(145,3,6);orb(150,3,'fire');spawn('soldier',152,6);
+  // 8 — vão sem fundo entre dois prédios; o da direita é ainda mais alto: pula, gruda na parede e escala
+  B(158,4,4);deco('b',163,163,2,3,'p');spawn('thrower',165,4);orb(168,1,'bonus1000');spawn('bat',156,2);
+  // 9 — o poço: desce entre duas paredes (gruda em qualquer uma) até os telhados baixos e a rua
+  // parede da direita: um prédio inteiro; só a face esquerda é parede (gruda nela); embaixo o ninja passa pela porta do térreo
+  s.blds.push({x:176*TS-9,y:3*TS-12,nb:3,H:S*TS-3*TS+12,shop:true,door:2,dark:false,z:2,w:12+48*3+22,c:null});solid(176,177,3,25);
+  B(171,1,24);B(188,1,26,'shed');
+  spawn('bat',173,10);spawn('bat',174,17);spawn('thrower',173,24);orb(173,20,'np20');
+  // 10 — a rua até o fim
+  B(196,3,21,'back');B(205,2,18,'back');B(216,4,22,'back');B(232,3,19,'back');
+  for(let c=171;c<=245;c++)for(let r=S;r<=S+2;r++)set(c,r,8);
+  spawn('crawler',190,S);orb(195,27,'np20');spawn('thrower',199,S);spawn('soldier',207,S);
   spawn('crawler',213,S);spawn('bat',219,26);spawn('soldier',225,S);orb(229,26,'hp');spawn('thrower',234,S);spawn('soldier',238,S);
   s.blds.sort((a,b)=>a.z-b.z);
-  s.cps=[3,23,62,85,124,148,[182,S],[208,S]];s.cpMode='x';
-  s.deathY=x=>x<173*TS?13*TS+10:s.rows*TS+10;s.camLock=()=>P.x<172*TS;
+  s.cps=[3,23,62,85,124,[146,6],[172,24],[205,S]];s.cpMode='x';
+  s.deathY=x=>x<171*TS?13*TS+10:s.rows*TS+10;s.camLock=()=>P.x<171*TS;
   s.exit={x:241*TS,y:0,w:200,h:s.rows*TS};return s;}
 for(const [k,v] of [[5,4],[6,5],[7,6]]){const [c,x]=mk(16,16);x.drawImage(makeStone(v,false,true),0,0);x.fillStyle='rgba(6,4,10,0.38)';x.fillRect(0,0,16,16);BACKIMG[k]=c;}
 const hash2=(c,r)=>(((c*73856093)^(r*19349663))>>>0)%997;
@@ -2758,7 +2763,7 @@ const DEV_FLY=['bat','hawk','crow','scrow'],DEV_HANG=['cbat','spiderh'];
 const DEV={on:false,tab:'e',sel:'soldier',inv:false,time:false,E:{},hist:[],drag:null,flash:null};
 try{DEV.E=JSON.parse(localStorage.getItem('shadowShinobiDev')||'{}')||{};}catch(_){DEV.E={};}
 // quando uma fase é refeita, o rascunho antigo dela fica guardado com outro nome e não se mistura com a nova
-const STAGE_V={'1-1':4};for(const id in STAGE_V){const e=DEV.E[id];if(e&&(e.v||1)!==STAGE_V[id]){DEV.E[id+' (rascunho v'+(e.v||1)+')']=e;delete DEV.E[id];}}
+const STAGE_V={'1-1':5};for(const id in STAGE_V){const e=DEV.E[id];if(e&&(e.v||1)!==STAGE_V[id]){DEV.E[id+' (rascunho v'+(e.v||1)+')']=e;delete DEV.E[id];}}
 function devSave(){try{localStorage.setItem('shadowShinobiDev',JSON.stringify(DEV.E));}catch(_){}}
 function devEd(id){return DEV.E[id]||(DEV.E[id]={add:[],rs:[],rl:[],v:STAGE_V[id]||1});}
 // caixa de madeira (bloco sólido que você pode colocar)
